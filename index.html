@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Myanmar OOH / DOOH Network — Yangon &amp; Mandalay</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --ink:#161a1d;
+    --paper:#f6f4ee;
+    --panel:#ffffff;
+    --line:#dfd9c9;
+    --muted:#6b6558;
+    --shadow: 0 8px 24px rgba(22,26,29,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family: 'Iowan Old Style','Georgia', ui-serif, serif;
+    background:var(--paper);
+    color:var(--ink);
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    padding:16px 22px 12px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    background:var(--paper);
+  }
+  .brand{display:flex; flex-direction:column; gap:2px;}
+  .brand .eyebrow{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted);
+  }
+  .brand h1{margin:0; font-size:21px; font-weight:600; letter-spacing:.01em;}
+  .counts{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    display:flex; gap:10px; align-items:center; font-size:12.5px; color:var(--muted);
+    flex-wrap:wrap;
+  }
+  .pill{
+    display:inline-flex; align-items:center; gap:7px;
+    padding:5px 11px; border-radius:999px; border:1px solid var(--line); background:var(--panel);
+  }
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .pill b{color:var(--ink);font-family:inherit;font-weight:700;}
+
+  .layout{flex:1; display:flex; min-height:0;}
+  #sidebar{
+    width:310px; min-width:310px; border-right:1px solid var(--line);
+    background:var(--panel); display:flex; flex-direction:column; overflow:hidden;
+  }
+  .sidebar-scroll{padding:16px 18px 24px; overflow-y:auto; flex:1;}
+  .block{margin-bottom:20px;}
+  .block h2{
+    font-family:'Helvetica Neue',Arial,sans-serif; font-size:11px; text-transform:uppercase;
+    letter-spacing:.12em; color:var(--muted); margin:0 0 10px;
+  }
+  .toggle-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:7px;
+    cursor:pointer; font-family:'Helvetica Neue',Arial,sans-serif;
+    transition:background .15s ease, border-color .15s ease;
+  }
+  .toggle-row:hover{border-color:var(--ink);}
+  .toggle-row.off{opacity:.45;}
+  .toggle-left{display:flex;align-items:center;gap:9px;}
+  .swatch{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+  .toggle-name{font-weight:700;font-size:13px;}
+  .toggle-sub{font-size:10.5px;color:var(--muted);display:block;margin-top:1px;}
+  .switch{
+    position:relative;width:34px;height:19px;border-radius:999px;
+    background:var(--line);flex-shrink:0;transition:background .15s ease;
+  }
+  .switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;
+    border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);
+    transition:left .15s ease;
+  }
+  .toggle-row.off .switch{background:var(--line) !important;}
+  .toggle-row.off .switch::after{left:2px;}
+  .toggle-row:not(.off) .switch::after{left:17px;}
+  .group-label{
+    font-family:'Helvetica Neue',Arial,sans-serif; font-size:10px; font-weight:700;
+    text-transform:uppercase; letter-spacing:.08em; color:var(--muted);
+    margin:12px 0 6px; padding-top:6px; border-top:1px dashed var(--line);
+  }
+  .group-label:first-child{margin-top:0;border-top:none;padding-top:0;}
+
+  select, input[type="text"]{
+    width:100%; font-family:'Helvetica Neue',Arial,sans-serif; font-size:13px;
+    padding:9px 10px; border-radius:8px; border:1px solid var(--line);
+    background:var(--paper); color:var(--ink);
+  }
+  input[type="text"]:focus, select:focus{outline:2px solid var(--ink);outline-offset:1px;}
+
+  #results{display:flex; flex-direction:column; gap:6px;}
+  .result-item{
+    padding:8px 10px; border-radius:8px; border:1px solid transparent; cursor:pointer;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+  }
+  .result-item:hover{background:var(--paper);border-color:var(--line);}
+  .result-item .rname{font-weight:700;font-size:12.5px;}
+  .result-item .rmeta{font-size:11px;color:var(--muted);}
+  .result-tag{
+    display:inline-block; font-size:9.5px; letter-spacing:.05em; text-transform:uppercase;
+    padding:1px 6px; border-radius:999px; margin-right:6px; font-weight:700; vertical-align:middle;
+  }
+  .empty-note{font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;color:var(--muted);padding:6px 2px;}
+
+  #map{flex:1;min-height:0;}
+
+  .leaflet-popup-content-wrapper{border-radius:10px;box-shadow:var(--shadow);}
+  .leaflet-popup-content{font-family:'Helvetica Neue',Arial,sans-serif;font-size:12.5px;margin:12px 14px;min-width:230px;}
+  .popup-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .popup-id{font-weight:800;font-size:14px;}
+  .popup-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--line);}
+  .popup-row:first-of-type{border-top:none;}
+  .popup-label{color:var(--muted);white-space:nowrap;}
+  .popup-val{text-align:right;font-weight:600;max-width:62%;}
+
+  .field-block{margin-top:8px;}
+  .field-label{
+    font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+    font-weight:700;margin-bottom:3px;display:block;
+  }
+  .field-input{
+    width:100%;font-family:inherit;font-size:12px;padding:6px 8px;border-radius:6px;
+    border:1px solid var(--line);background:var(--paper);color:var(--ink);resize:vertical;
+    min-height:34px;
+  }
+  .field-input:focus{outline:2px solid var(--ink);outline-offset:1px;}
+  .saved-flash{font-size:10px;color:#2c8a4b;margin-top:2px;height:12px;opacity:0;transition:opacity .2s ease;}
+  .saved-flash.show{opacity:1;}
+
+  .asset-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .asset-thumb{position:relative;width:52px;height:52px;border-radius:6px;overflow:hidden;border:1px solid var(--line);}
+  .asset-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .asset-thumb .rm{
+    position:absolute;top:1px;right:1px;width:16px;height:16px;border-radius:50%;
+    background:rgba(0,0,0,.6);color:#fff;font-size:11px;line-height:16px;text-align:center;
+    cursor:pointer;
+  }
+  .asset-add{
+    width:52px;height:52px;border-radius:6px;border:1.5px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--muted);
+    cursor:pointer;background:var(--paper);
+  }
+  .asset-add:hover{border-color:var(--ink);color:var(--ink);}
+  .asset-note{font-size:9.5px;color:var(--muted);margin-top:4px;}
+
+  .marker-pin{border-radius:50% 50% 50% 0;width:22px;height:22px;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);}
+  .marker-pin span{display:block;transform:rotate(45deg);width:100%;height:100%;}
+
+  @media (max-width: 760px){
+    #sidebar{position:absolute;z-index:1000;height:calc(100% - 64px);box-shadow:var(--shadow);transform:translateX(-100%);transition:transform .2s ease;}
+    #sidebar.open{transform:translateX(0);}
+    #menuBtn{display:inline-flex;}
+  }
+  #menuBtn{
+    display:none; align-items:center;justify-content:center;
+    width:34px;height:34px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel);cursor:pointer;font-size:16px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <button id="menuBtn" aria-label="Toggle sidebar">☰</button>
+    <div class="brand">
+      <span class="eyebrow">Myanmar · Out-of-Home &amp; Digital OOH Network</span>
+      <h1>Yangon &amp; Mandalay OOH / DOOH Locations</h1>
+    </div>
+  </div>
+  <div class="counts" id="pillRow"></div>
+</header>
+
+<div class="layout">
+  <aside id="sidebar">
+    <div class="sidebar-scroll">
+
+      <div class="block">
+        <h2>Categories</h2>
+        <div id="toggleList"></div>
+      </div>
+
+      <div class="block">
+        <h2>Filter</h2>
+        <input type="text" id="searchBox" placeholder="Search ID, stop, road, geo…" style="margin-bottom:8px;" />
+        <select id="townshipSelect">
+          <option value="">All townships / areas</option>
+        </select>
+      </div>
+
+      <div class="block">
+        <h2>Results</h2>
+        <div id="results"></div>
+      </div>
+
+    </div>
+  </aside>
+
+  <div id="map"></div>
+</div>
+
+<script>
+const DATA = {"youth": [{"id": "M540EA", "cat": "Youth", "lat": 16.7784813, "lon": 96.1356203, "stop": "Thakhin Mya Panchan", "road": "Kyee Myindaing Kanner Road", "township": "Ahlon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M013N", "cat": "Youth", "lat": 16.76920887, "lon": 96.16572189, "stop": "Bokalayzay", "road": "Strand Road", "township": "Botataung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M35W", "cat": "Youth", "lat": 16.79356, "lon": 96.15092, "stop": "South-Moke", "road": "Shwedagon Pagoda Road", "township": "Dagon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M225E", "cat": "Youth", "lat": 16.8840158, "lon": 96.1105781, "stop": "BOC", "road": "Insein road", "township": "Insein", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M154N", "cat": "Youth", "lat": 16.825903, "lon": 96.126967, "stop": "Kyaung Shae", "road": "Hledan lan", "township": "Kamaryut", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M541EB", "cat": "Youth", "lat": 16.7758113, "lon": 96.1588958, "stop": "Sule city hall", "road": "Sule Pagoda Road", "township": "Kyauktada", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M55E", "cat": "Youth", "lat": 16.8677946, "lon": 96.1512215, "stop": "Nawaday", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M29E", "cat": "Youth", "lat": 16.803864, "lon": 96.1318583, "stop": "Shan Lann", "road": "Bargayar Road", "township": "Sanchaung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M34WA", "cat": "Youth", "lat": 16.7982916, "lon": 96.1516786, "stop": "East Moke", "road": "Rzarni", "township": "Dagon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M162W", "cat": "Youth", "lat": 16.846613, "lon": 96.125458, "stop": "Than Lann", "road": "Insein road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M219W", "cat": "Youth", "lat": 16.8744871, "lon": 96.1165985, "stop": "BPI", "road": "Insein road", "township": "Insein", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M159EA", "cat": "Youth", "lat": 16.828005, "lon": 96.13049, "stop": "Hledan", "road": "Insein road", "township": "Kamaryut", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M9W", "cat": "Youth", "lat": 16.8042079, "lon": 96.1220021, "stop": "Sar Tike", "road": "Kyee Myindaing Kanner Road", "township": "Kyee Myin Daing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M121S", "cat": "Youth", "lat": 16.82316447, "lon": 96.18338925, "stop": "Athin Tike", "road": "Lay Dauk Kan Road", "township": "Thingangyun", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "F42EA", "cat": "Youth", "lat": 16.797894, "lon": 96.1572191, "stop": "Bahan 3 Lan", "road": "Bahan Road", "township": "Bahan", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F70EB", "cat": "Youth", "lat": 16.8182799, "lon": 96.1332385, "stop": "Site Pyo Yae", "road": "Pyay Road", "township": "Hlaing", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F151S", "cat": "Youth", "lat": 16.8257696, "lon": 96.1386364, "stop": "Kyuan Lan", "road": "University Avenue Road", "township": "Kamaryut", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F38WB", "cat": "Youth", "lat": 16.7824246, "lon": 96.1589452, "stop": "Thamada Cinema", "road": "Alan Pya Pagoda Street", "township": "Dagon", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F152N", "cat": "Youth", "lat": 16.8264841, "lon": 96.1321572, "stop": "Kyuan Shae", "road": "University Avenue Road", "township": "Kamaryut", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "P48WB", "cat": "Youth", "lat": 16.8307942, "lon": 96.1547201, "stop": "Lann Ni Lay", "road": "Kabar Aye Pagoda Road", "township": "Bahan", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P527S", "cat": "Youth", "lat": 16.7797662, "lon": 96.1453867, "stop": "Thayettaw", "road": "Bogyoke Road", "township": "Latha", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P52E", "cat": "Youth", "lat": 16.8512411, "lon": 96.15768, "stop": "Chaw Twin Gone", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P128E", "cat": "Youth", "lat": 16.8089754, "lon": 96.1777877, "stop": "Bali Htate", "road": "Tha Mein Ba Yan Road", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P539WB", "cat": "Youth", "lat": 16.78016, "lon": 96.13657, "stop": "Thakhin Mya Panchan", "road": "Lower Kyee Myin Daing Road", "township": "Ahlon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P504E", "cat": "Youth", "lat": 16.77359772, "lon": 96.16713806, "stop": "Five Star", "road": "Thein Phyu Road", "township": "Botataung", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P74EB", "cat": "Youth", "lat": 16.7977419, "lon": 96.1390741, "stop": "Yin Pyin", "road": "Pyay Road", "township": "Dagon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P36W", "cat": "Youth", "lat": 16.78979, "lon": 96.15213, "stop": "Set Thwel Yae", "road": "Shwedagon Pagoda Road", "township": "Dagon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P530SA", "cat": "Youth", "lat": 16.7741243, "lon": 96.1593924, "stop": "Mahabandoola Park", "road": "Mahabandoola", "township": "Kyauktada", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P126E", "cat": "Youth", "lat": 16.8124, "lon": 96.176, "stop": "Ah Khon lut Zay", "road": "Kyaik Ka San Road", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "C216", "cat": "Youth", "lat": 16.80156, "lon": 96.13842, "stop": "Dhammazedi Road", "road": "Pyay Road", "township": "Bahan", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C277", "cat": "Youth", "lat": 16.8574, "lon": 96.124, "stop": "Parami Road", "road": "Parami Road", "township": "Hlaing", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C134", "cat": "Youth", "lat": 16.8162, "lon": 96.1394, "stop": "Inya Road", "road": "Inya Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C330", "cat": "Youth", "lat": 16.82003702, "lon": 96.12868166, "stop": "KyunTaw Road", "road": "Kyun Taw Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C103", "cat": "Youth", "lat": 16.8261, "lon": 96.13471, "stop": "University Avenue Road", "road": "University Avenue Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C20", "cat": "Youth", "lat": 16.83473, "lon": 96.133612, "stop": "Pyay Road", "road": "Inya Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C299", "cat": "Youth", "lat": 16.79432834, "lon": 96.15962327, "stop": "Kan Yeik Thar Road", "road": "Kan Yeik Thar Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C256", "cat": "Youth", "lat": 16.82, "lon": 96.2036, "stop": "Paw San Mhwe Rd", "road": "Paw San Mhwe Rd", "township": "Thingangyun", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C355", "cat": "Youth", "lat": 16.794944, "lon": 96.14631, "stop": "Ahlon Road", "road": "Ahlon Road", "township": "Dagon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C428", "cat": "Youth", "lat": 16.80909, "lon": 96.13597, "stop": "Pyay Road", "road": "Pyay Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C324", "cat": "Youth", "lat": 16.7824, "lon": 96.1433, "stop": "Minyekyawswar Road", "road": "Minyekyawswar Road", "township": "Lanmadaw", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C85", "cat": "Youth", "lat": 16.7950233, "lon": 96.1566433, "stop": "Zoological Garden Road", "road": "Kan Yeik Thar Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}], "extra": [{"id": "YGN-DOOH-01", "cat": "Yangon DOOH", "city": "Yangon", "lat": 16.8261368, "lon": 96.1303037, "geo": "Hledan Centre, Hledan Junction — major transit & retail hub near University Avenue", "demo": "Students, young professionals & commuters, ages 18–35"}, {"id": "MDY-DOOH-01", "cat": "Mandalay DOOH", "city": "Mandalay", "faces": 4, "lat": 21.9415724, "lon": 96.0927527, "geo": "Ocean Supercenter, Mandalay — large supermarket/mall", "demo": "Families & general shoppers, ages 20–55"}, {"id": "MDY-DOOH-02", "cat": "Mandalay DOOH", "city": "Mandalay", "faces": 2, "lat": 21.9921221, "lon": 96.1081899, "geo": "City Mart Supermarket, Mandalay", "demo": "General shoppers & families, ages 20–50"}, {"id": "MDY-DOOH-03", "cat": "Mandalay DOOH", "city": "Mandalay", "faces": 3, "lat": 21.9806197, "lon": 96.084106, "geo": "Capital Center, Mandalay — shopping center", "demo": "General shoppers, young to middle-aged, ages 18–45"}, {"id": "MDY-DOOH-04", "cat": "Mandalay DOOH", "city": "Mandalay", "faces": 2, "lat": 21.8638203, "lon": 96.0908984, "geo": "Capital (Lat Kar) — along the highway south of Mandalay", "demo": "Travelers & commuters along the highway, general public"}, {"id": "MDY-OOH-01", "cat": "Mandalay OOH", "city": "Mandalay", "lat": 21.935496, "lon": 96.087025, "geo": "Chanmyathazi Township, southern Mandalay — near the Mahamuni Buddha Temple corridor (exact site from provided map pin; landmark context inferred, not client-confirmed)", "demo": "General public & worshippers, ages 20–55"}, {"id": "MDY-OOH-02", "cat": "Mandalay OOH", "city": "Mandalay", "lat": 21.978623, "lon": 96.087196, "geo": "Chanayethazan Township, downtown Mandalay — near Mandalay Central Railway Station (exact site from provided map pin; landmark context inferred, not client-confirmed)", "demo": "Commuters, travelers & general public, ages 20–55"}]};
+
+// ---------- Category config ----------
+const CATS = [
+  { key: 'Youth',          label: 'Youth OOH',      color: '#0a6ebd', group: 'Bus Shelters (existing)' },
+  { key: 'Mandalay OOH',    label: 'Mandalay OOH',    color: '#7b3fa0', group: 'New — OOH / DOOH' },
+  { key: 'Yangon DOOH',     label: 'Yangon DOOH',     color: '#d98c00', group: 'New — OOH / DOOH' },
+  { key: 'Mandalay DOOH',   label: 'Mandalay DOOH',   color: '#0f9aa8', group: 'New — OOH / DOOH' },
+];
+const CAT_BY_KEY = Object.fromEntries(CATS.map(c => [c.key, c]));
+function slugCat(cat){ return cat.toLowerCase().replace(/\s+/g,'-'); }
+
+const map = L.map('map', { zoomControl: true }).setView([18.9, 96.1], 7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+function makeIcon(cat){
+  const c = CAT_BY_KEY[cat].color;
+  return L.divIcon({
+    className: '',
+    html: `<div class="marker-pin" style="background:${c}"><span></span></div>`,
+    iconSize: [22,22],
+    iconAnchor: [11,22],
+    popupAnchor: [0,-20]
+  });
+}
+const icons = Object.fromEntries(CATS.map(c => [c.key, makeIcon(c.key)]));
+
+const state = { active: Object.fromEntries(CATS.map(c => [c.key, true])), search: '', township: '' };
+
+const all = [...DATA.youth, ...DATA.extra];
+const markerLayer = L.layerGroup().addTo(map);
+const markersById = {};
+
+// ---------- Local-browser persistence for editable fields + photos ----------
+// This map is a static file (e.g. hosted on GitHub Pages) with no backend,
+// so edits and uploaded photos are saved to the visitor's own browser only
+// (localStorage). They will not sync across devices or to other people
+// viewing the page — if you need shared/persistent storage, this would need
+// a small backend later.
+function lsGet(key, fallback){
+  try { const v = localStorage.getItem(key); return v === null ? fallback : v; }
+  catch(e){ return fallback; }
+}
+function lsSet(key, value){
+  try { localStorage.setItem(key, value); return true; }
+  catch(e){ return false; }
+}
+function getOverride(id, field, fallback){
+  return lsGet(`ooh_${field}_${id}`, fallback);
+}
+function saveOverride(id, field, value){
+  saveGeneric(`ooh_${field}_${id}`, value);
+}
+function saveGeneric(key, value){
+  return lsSet(key, value);
+}
+function getAssets(id){
+  try { return JSON.parse(lsGet(`ooh_assets_${id}`, '[]')); }
+  catch(e){ return []; }
+}
+function setAssets(id, arr){
+  return lsSet(`ooh_assets_${id}`, JSON.stringify(arr));
+}
+
+function resizeImage(file, maxDim, quality){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = e => { img.src = e.target.result; };
+    reader.onerror = reject;
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > height && width > maxDim){ height = height * (maxDim/width); width = maxDim; }
+      else if (height > maxDim){ width = width * (maxDim/height); height = maxDim; }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+window.handleAssetUpload = function(event, id){
+  const files = Array.from(event.target.files || []);
+  if (!files.length) return;
+  const existing = getAssets(id);
+  Promise.all(files.map(f => resizeImage(f, 900, 0.72)))
+    .then(dataUrls => {
+      const updated = existing.concat(dataUrls);
+      setAssets(id, updated);
+      refreshPopup(id);
+    })
+    .catch(() => { /* silently ignore unreadable files */ });
+  event.target.value = '';
+};
+
+window.removeAsset = function(id, index){
+  const arr = getAssets(id);
+  arr.splice(index, 1);
+  setAssets(id, arr);
+  refreshPopup(id);
+};
+
+window.saveField = function(id, field, value){
+  saveOverride(id, field, value);
+  const flash = document.getElementById(`flash_${slugField(field)}_${id}`);
+  if (flash){
+    flash.classList.add('show');
+    flash.textContent = 'Saved to this browser';
+    setTimeout(() => flash.classList.remove('show'), 1400);
+  }
+};
+function slugField(f){ return f.replace(/\s+/g,''); }
+
+function refreshPopup(id){
+  const entry = Object.values(markersById).find(m => m.data.id === id);
+  if (!entry) return;
+  const popup = entry.marker.getPopup();
+  if (popup){
+    popup.setContent(popupHtml(entry.data));
+  }
+}
+
+function assetGridHtml(id){
+  const assets = getAssets(id);
+  const thumbs = assets.map((src, i) => `
+    <div class="asset-thumb">
+      <img src="${src}" />
+      <div class="rm" onclick="removeAsset('${id}', ${i})">×</div>
+    </div>
+  `).join('');
+  return `
+    <div class="field-block">
+      <span class="field-label">Assets (photos)</span>
+      <div class="asset-grid">
+        ${thumbs}
+        <label class="asset-add">
+          +
+          <input type="file" accept="image/*" multiple style="display:none" onchange="handleAssetUpload(event, '${id}')" />
+        </label>
+      </div>
+      <div class="asset-note">Saved to your browser only — not shared across devices.</div>
+    </div>
+  `;
+}
+
+function editableFieldHtml(id, field, label, value){
+  const safeVal = (value || '').replace(/"/g,'&quot;');
+  return `
+    <div class="field-block">
+      <span class="field-label">${label}</span>
+      <textarea class="field-input" rows="2"
+        onblur="saveField('${id}', '${field}', this.value)"
+      >${value || ''}</textarea>
+      <div class="saved-flash" id="flash_${slugField(field)}_${id}"></div>
+    </div>
+  `;
+}
+
+function popupHtml(d){
+  const tagStyle = `background:${CAT_BY_KEY[d.cat].color}22;color:${CAT_BY_KEY[d.cat].color}`;
+  const head = `
+    <div class="popup-head">
+      <span class="result-tag" style="${tagStyle}">${d.cat}</span>
+      <span class="popup-id">${d.id}</span>
+    </div>
+  `;
+
+  const geoVal = getOverride(d.id, 'geo', d.geo || '');
+  const demoVal = getOverride(d.id, 'demo', d.demo || '');
+  const extras = `
+    ${editableFieldHtml(d.id, 'geo', 'Geo (near landmarks)', geoVal)}
+    ${editableFieldHtml(d.id, 'demo', 'Demo (reachable age group)', demoVal)}
+    ${assetGridHtml(d.id)}
+  `;
+
+  if (d.cat === 'Youth'){
+    if (!d.has_detail){
+      return head + `<div class="popup-row"><span class="popup-label">Type</span><span class="popup-val">Reference point</span></div>` + extras;
+    }
+    return head + `
+      <div class="popup-row"><span class="popup-label">Stop</span><span class="popup-val">${d.stop || '—'}</span></div>
+      <div class="popup-row"><span class="popup-label">Road</span><span class="popup-val">${d.road || '—'}</span></div>
+      <div class="popup-row"><span class="popup-label">Township</span><span class="popup-val">${d.township || '—'}</span></div>
+      <div class="popup-row"><span class="popup-label">Type</span><span class="popup-val">${d.type || '—'}</span></div>
+      <div class="popup-row"><span class="popup-label">Citylights</span><span class="popup-val">${d.citylights || '—'}</span></div>
+      <div class="popup-row"><span class="popup-label">Faces</span><span class="popup-val">${d.faces || '—'}</span></div>
+    ` + extras;
+  }
+
+  // New OOH / DOOH categories: City + optional Faces, plus the same editable Geo/Demo/assets
+  const facesRow = d.faces ? `<div class="popup-row"><span class="popup-label">Faces</span><span class="popup-val">${d.faces}</span></div>` : '';
+
+  return head + `
+    <div class="popup-row"><span class="popup-label">City</span><span class="popup-val">${d.city || '—'}</span></div>
+    ${facesRow}
+  ` + extras;
+}
+
+// Separate out any pins that sit within ~15m of another pin so overlapping
+// locations are never hidden under each other. Nothing is merged or dropped.
+function metersToLatDeg(m){ return m / 111320; }
+function metersToLonDeg(m, atLat){ return m / (111320 * Math.cos(atLat * Math.PI/180)); }
+
+function separateOverlaps(items, thresholdMeters = 15, spreadMeters = 9){
+  const used = new Array(items.length).fill(false);
+  const groups = [];
+  for (let i = 0; i < items.length; i++){
+    if (used[i]) continue;
+    const group = [i];
+    used[i] = true;
+    for (let j = i+1; j < items.length; j++){
+      if (used[j]) continue;
+      const a = items[i], b = items[j];
+      const dLat = (a.lat - b.lat) * 111320;
+      const dLon = (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI/180);
+      const dist = Math.sqrt(dLat*dLat + dLon*dLon);
+      if (dist < thresholdMeters){ group.push(j); used[j] = true; }
+    }
+    groups.push(group);
+  }
+  groups.forEach(group => {
+    if (group.length === 1) return;
+    const n = group.length;
+    group.forEach((idx, k) => {
+      const angle = (2 * Math.PI * k) / n;
+      const dLat = metersToLatDeg(spreadMeters) * Math.sin(angle);
+      const dLon = metersToLonDeg(spreadMeters, items[idx].lat) * Math.cos(angle);
+      items[idx] = { ...items[idx], _lat: items[idx].lat + dLat, _lon: items[idx].lon + dLon };
+    });
+  });
+  return items.map(it => ({
+    ...it,
+    _lat: it._lat !== undefined ? it._lat : it.lat,
+    _lon: it._lon !== undefined ? it._lon : it.lon
+  }));
+}
+
+const displayItems = separateOverlaps(all);
+
+displayItems.forEach(d => {
+  const m = L.marker([d._lat, d._lon], { icon: icons[d.cat] });
+  m.bindPopup(() => popupHtml(d), { maxWidth: 280 });
+  markersById[d.id + '_' + d.cat + '_' + d.lat + '_' + d.lon] = { marker: m, data: d };
+});
+
+function passesFilter(d){
+  if (!state.active[d.cat]) return false;
+  if (state.township && d.township !== state.township) return false;
+  if (state.search){
+    const q = state.search.toLowerCase();
+    const hay = `${d.id} ${d.stop||''} ${d.road||''} ${d.township||''} ${d.geo||''}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function flyToItem(d){
+  map.setView([d._lat, d._lon], 17, { animate: true });
+}
+
+function render(){
+  markerLayer.clearLayers();
+  const resultsEl = document.getElementById('results');
+  resultsEl.innerHTML = '';
+  let shown = 0;
+  let matched = [];
+
+  Object.values(markersById).forEach(({marker, data}) => {
+    if (passesFilter(data)){
+      marker.addTo(markerLayer);
+      shown++;
+      matched.push(data);
+    }
+  });
+
+  document.getElementById('shownCount').textContent = shown;
+
+  if (matched.length === 0){
+    resultsEl.innerHTML = '<div class="empty-note">No locations match this filter.</div>';
+  } else {
+    const toRender = matched.slice(0, 400);
+    toRender.forEach(d => {
+      const c = CAT_BY_KEY[d.cat].color;
+      const item = document.createElement('div');
+      item.className = 'result-item';
+      const sub = d.stop ? `${d.stop}${d.township ? ' · ' + d.township : ''}` : (d.geo || d.city || '');
+      item.innerHTML = `
+        <div class="rname"><span class="result-tag" style="background:${c}22;color:${c}">${d.cat}</span>${d.id}</div>
+        <div class="rmeta">${sub}</div>
+      `;
+      item.addEventListener('click', () => {
+        flyToItem(d);
+        const key = d.id + '_' + d.cat + '_' + d.lat + '_' + d.lon;
+        markersById[key].marker.openPopup();
+        if (window.innerWidth <= 760) document.getElementById('sidebar').classList.remove('open');
+      });
+      resultsEl.appendChild(item);
+    });
+  }
+}
+
+document.getElementById('searchBox').addEventListener('input', function(){
+  state.search = this.value.trim();
+  render();
+});
+document.getElementById('townshipSelect').addEventListener('change', function(){
+  state.township = this.value;
+  render();
+});
+document.getElementById('menuBtn').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+// ---------- Build toggle list (grouped) + header pills ----------
+function sumCitylights(items){
+  return items.reduce((sum, d) => {
+    const n = parseFloat(d.citylights);
+    return sum + (isNaN(n) ? 0 : n);
+  }, 0);
+}
+
+const countByCat = {};
+CATS.forEach(c => { countByCat[c.key] = all.filter(d => d.cat === c.key).length; });
+
+const youthCitylights = sumCitylights(DATA.youth);
+
+const subtitleByCat = {
+  'Youth': `${countByCat['Youth']} locations · ${youthCitylights} city lights`,
+};
+CATS.forEach(c => {
+  if (!subtitleByCat[c.key]){
+    subtitleByCat[c.key] = `${countByCat[c.key]} location${countByCat[c.key] === 1 ? '' : 's'}`;
+  }
+});
+
+// toggle list, grouped
+const toggleListEl = document.getElementById('toggleList');
+let lastGroup = null;
+CATS.forEach(c => {
+  if (c.group !== lastGroup){
+    const gl = document.createElement('div');
+    gl.className = 'group-label';
+    gl.textContent = c.group;
+    toggleListEl.appendChild(gl);
+    lastGroup = c.group;
+  }
+  const row = document.createElement('div');
+  row.className = 'toggle-row';
+  row.dataset.cat = slugCat(c.key);
+  row.innerHTML = `
+    <div class="toggle-left">
+      <span class="swatch" style="background:${c.color}"></span>
+      <div>
+        <span class="toggle-name">${c.label}</span>
+        <span class="toggle-sub">${subtitleByCat[c.key]}</span>
+      </div>
+    </div>
+    <span class="switch" style="background:${c.color}"></span>
+  `;
+  row.addEventListener('click', () => {
+    state.active[c.key] = !state.active[c.key];
+    row.classList.toggle('off', !state.active[c.key]);
+    render();
+  });
+  toggleListEl.appendChild(row);
+});
+
+// header pills
+const pillRow = document.getElementById('pillRow');
+CATS.forEach(c => {
+  const span = document.createElement('span');
+  span.className = 'pill';
+  span.innerHTML = `<span class="dot" style="background:${c.color}"></span>${c.label} <b>${countByCat[c.key]}</b>`;
+  pillRow.appendChild(span);
+});
+const shownPill = document.createElement('span');
+shownPill.className = 'pill';
+shownPill.innerHTML = `Showing <b id="shownCount">0</b> pins`;
+pillRow.appendChild(shownPill);
+
+// township filter options (only from items that have a township field)
+const townships = [...new Set(all.map(d => d.township).filter(Boolean))].sort();
+const sel = document.getElementById('townshipSelect');
+townships.forEach(t => {
+  const opt = document.createElement('option');
+  opt.value = t;
+  opt.textContent = t;
+  sel.appendChild(opt);
+});
+
+render();
+</script>
+</body>
+</html>
